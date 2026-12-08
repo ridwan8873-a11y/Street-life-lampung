@@ -732,6 +732,23 @@ export const ShopModals: React.FC<ShopModalsProps> = ({
               <Sliders className="w-5 h-5" />
             )}
             <div className="mt-4 overflow-y-auto space-y-4 pr-1">
+              {/* Game Brand & APK Identity */}
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+                <img
+                  src="/src/assets/images/game_app_icon_1796727273238.jpg"
+                  alt="Street Life Lampung Icon"
+                  className="w-12 h-12 rounded-xl border border-amber-400/50 object-cover shadow-md shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="font-display font-bold text-white text-sm tracking-wide">
+                    STREET LIFE: LAMPUNG
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    RA FKA STUDIOS · Versi 1.0.0 (Android APK Edition)
+                  </div>
+                </div>
+              </div>
+
               {/* Graphics Quality */}
               <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
