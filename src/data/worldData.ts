@@ -56,7 +56,8 @@ export function isDrivableRoadTile(tile: TileType): boolean {
     tile === 'CROSSWALK' ||
     tile === 'DIRT_ROAD' ||
     tile === 'BRIDGE' ||
-    tile === 'PLAZA'
+    tile === 'PLAZA' ||
+    tile === 'PARKING_BAY'
   );
 }
 
@@ -230,6 +231,11 @@ export function generateLampungWorld(): WorldData {
     setTileRect(tiles, inter.c + 2, inter.r - 1, inter.c + 2, inter.r + 1, 'CROSSWALK');
   }
 
+  // Parking lot bays (Mall Boemi, Pasar Metro, Pelabuhan)
+  setTileRect(tiles, 68, 38, 80, 40, 'PARKING_BAY');
+  setTileRect(tiles, 138, 38, 150, 40, 'PARKING_BAY');
+  setTileRect(tiles, 168, 100, 178, 102, 'PARKING_BAY');
+
   // 4. Buildings (with exact doors, colors, and interactive roles)
   const buildings: Building[] = [
     // --- BANDAR LAMPUNG ---
@@ -249,6 +255,81 @@ export function generateLampungWorld(): WorldData {
       doorX: 44.5 * TILE_SIZE,
       doorY: 26.2 * TILE_SIZE,
       interaction: 'MISSION_BOARD',
+      hasNeonSign: true,
+    },
+    {
+      id: 'b_warung_bakso_sony',
+      name: 'Warung Bakso Sony Asli Lampung',
+      district: 'BANDAR_LAMPUNG',
+      kind: 'WARUNG',
+      x: 33 * TILE_SIZE,
+      y: 28 * TILE_SIZE,
+      w: 8 * TILE_SIZE,
+      h: 6 * TILE_SIZE,
+      roofColor: '#dc2626',
+      wallColor: '#fef08a',
+      accentColor: '#f59e0b',
+      floors: 1,
+      doorX: 37 * TILE_SIZE,
+      doorY: 34.4 * TILE_SIZE,
+      interaction: 'ENTER_INTERIOR',
+      interiorType: 'WARUNG_BAKSO',
+      hasNeonSign: true,
+    },
+    {
+      id: 'b_shelter_ojol',
+      name: 'Pangkalan Ojol & Kantor Ekspedisi',
+      district: 'BANDAR_LAMPUNG',
+      kind: 'JOB_CENTER',
+      x: 33 * TILE_SIZE,
+      y: 43 * TILE_SIZE,
+      w: 8 * TILE_SIZE,
+      h: 6 * TILE_SIZE,
+      roofColor: '#15803d',
+      wallColor: '#dcfce7',
+      accentColor: '#22c55e',
+      floors: 1,
+      doorX: 37 * TILE_SIZE,
+      doorY: 49.4 * TILE_SIZE,
+      interaction: 'JOB_CENTER',
+      hasNeonSign: true,
+    },
+    {
+      id: 'b_dealer_bandar',
+      name: 'Dealer Otomotif Siger Motor',
+      district: 'BANDAR_LAMPUNG',
+      kind: 'DEALER',
+      x: 50 * TILE_SIZE,
+      y: 14 * TILE_SIZE,
+      w: 11 * TILE_SIZE,
+      h: 7 * TILE_SIZE,
+      roofColor: '#1e293b',
+      wallColor: '#e2e8f0',
+      accentColor: '#38bdf8',
+      floors: 2,
+      doorX: 55.5 * TILE_SIZE,
+      doorY: 21.5 * TILE_SIZE,
+      interaction: 'DEALER',
+      interiorType: 'SHOWROOM',
+      hasNeonSign: true,
+    },
+    {
+      id: 'b_bengkel_bandar',
+      name: 'Bengkel & Modifikasi Krakatau',
+      district: 'BANDAR_LAMPUNG',
+      kind: 'WORKSHOP',
+      x: 68 * TILE_SIZE,
+      y: 28 * TILE_SIZE,
+      w: 10 * TILE_SIZE,
+      h: 7 * TILE_SIZE,
+      roofColor: '#9a3412',
+      wallColor: '#cbd5e1',
+      accentColor: '#f97316',
+      floors: 1,
+      doorX: 73 * TILE_SIZE,
+      doorY: 35.4 * TILE_SIZE,
+      interaction: 'WORKSHOP',
+      interiorType: 'BENGKEL',
       hasNeonSign: true,
     },
     {
@@ -483,6 +564,25 @@ export function generateLampungWorld(): WorldData {
       doorX: 157 * TILE_SIZE,
       doorY: 22.4 * TILE_SIZE,
       interaction: 'CLOTHING_SHOP',
+    },
+    {
+      id: 'b_minimarket_metro',
+      name: 'Minimarket 24 Jam Metro',
+      district: 'METRO',
+      kind: 'MINIMARKET',
+      x: 165 * TILE_SIZE,
+      y: 16 * TILE_SIZE,
+      w: 8 * TILE_SIZE,
+      h: 6 * TILE_SIZE,
+      roofColor: '#0284c7',
+      wallColor: '#f8fafc',
+      accentColor: '#ef4444',
+      floors: 1,
+      doorX: 169 * TILE_SIZE,
+      doorY: 22.4 * TILE_SIZE,
+      interaction: 'ENTER_INTERIOR',
+      interiorType: 'MINIMARKET',
+      hasNeonSign: true,
     },
     {
       id: 'b_sekolah_metro',
@@ -858,6 +958,10 @@ export function generateLampungWorld(): WorldData {
       color: opts.color || spec.defaultColor,
       hp: spec.maxHp,
       maxHp: spec.maxHp,
+      fuel: opts.fuel ?? 100,
+      maxFuel: spec.maxFuel || 100,
+      suspensionOffset: 0,
+      radioStation: 'OFF',
       isPlayerOwned: false,
       isTraffic: false,
       isPolice: spec.vehicleClass === 'POLISI',
@@ -868,8 +972,11 @@ export function generateLampungWorld(): WorldData {
       upgrades: {
         engineLevel: 0,
         handlingLevel: 0,
+        brakesLevel: 0,
+        suspensionLevel: 0,
         armorLevel: 0,
         turbo: false,
+        nitro: false,
         underglowColor: null,
       },
       aiDirX: Math.cos(angle),

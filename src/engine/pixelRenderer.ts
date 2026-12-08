@@ -68,7 +68,6 @@ export class PixelWorldRenderer {
         px(0, 0, 32, 32, '#2d6a3e');
         px(0, 0, 16, 16, variant % 2 === 0 ? '#317344' : '#2a633a');
         px(16, 16, 16, 16, variant % 2 === 0 ? '#2a633a' : '#317344');
-        // Pixel grass tufts
         const ox = (variant * 7) % 20;
         const oy = (variant * 11) % 20;
         px(ox + 2, oy + 4, 2, 4, '#439656');
@@ -109,24 +108,28 @@ export class PixelWorldRenderer {
       }
       case 'ASPHALT': {
         px(0, 0, 32, 32, '#1e2430');
-        // Subtle asphalt grain
         px((variant * 7) % 28, (variant * 11) % 28, 2, 2, '#272f3d');
         px((variant * 13 + 10) % 28, (variant * 5 + 15) % 28, 2, 2, '#161b24');
         px((variant * 17 + 4) % 28, (variant * 19 + 6) % 28, 2, 2, '#2e3748');
         break;
       }
+      case 'PARKING_BAY': {
+        px(0, 0, 32, 32, '#1e2430');
+        px(2, 2, 28, 2, '#f8fafc');
+        px(2, 2, 2, 28, '#f8fafc');
+        px(28, 2, 2, 28, '#f8fafc');
+        break;
+      }
       case 'SIDEWALK': {
         px(0, 0, 32, 32, '#64748b');
         px(0, 0, 30, 30, '#7c8ba1');
-        px(1, 1, 13, 13, '#8897ad');
-        px(16, 1, 13, 13, '#8291a7');
-        px(1, 16, 13, 13, '#8291a7');
-        px(16, 16, 13, 13, '#8897ad');
+        px(1, 1, 14, 14, '#94a3b8');
+        px(16, 16, 14, 14, '#94a3b8');
         break;
       }
       case 'CROSSWALK': {
         px(0, 0, 32, 32, '#1e2430');
-        px(2, 4, 28, 6, '#e2e8f0');
+        px(2, 6, 28, 6, '#e2e8f0');
         px(2, 18, 28, 6, '#e2e8f0');
         break;
       }
@@ -262,6 +265,13 @@ export class PixelWorldRenderer {
     activeMissionTarget: { x: number; y: number; label: string } | null
   ) {
     ctx.imageSmoothingEnabled = false;
+
+    // Check if player is inside an Interior Room
+    if (player.currentInterior) {
+      this.renderInterior(ctx, viewW, viewH, player, timeSec);
+      return;
+    }
+
     const lighting = this.getTimeLighting(timeOfDay);
     const lightsActive = lighting.lightsOn || weather === 'HUJAN';
     const waterFrame = Math.floor(timeSec * 3) % 4;
@@ -274,7 +284,7 @@ export class PixelWorldRenderer {
     ctx.save();
     ctx.translate(-Math.round(camX), -Math.round(camY));
 
-    // 1. Render Terrain Tiles
+    // 1. Terrain Tiles
     for (let r = startRow; r <= endRow; r++) {
       for (let c = startCol; c <= endCol; c++) {
         const tile = getTile(tiles, c, r);
@@ -291,13 +301,11 @@ export class PixelWorldRenderer {
           const left = getTile(tiles, c - 1, r);
           const right = getTile(tiles, c + 1, r);
           if (up === 'ASPHALT' && down === 'ASPHALT' && (left !== 'ASPHALT' || right !== 'ASPHALT')) {
-            // Vertical road center yellow dashes
             if (r % 2 === 0) {
               ctx.fillStyle = '#eab308';
               ctx.fillRect(wx + 15, wy + 6, 2, 20);
             }
           } else if (left === 'ASPHALT' && right === 'ASPHALT' && (up !== 'ASPHALT' || down !== 'ASPHALT')) {
-            // Horizontal road center yellow dashes
             if (c % 2 === 0) {
               ctx.fillStyle = '#eab308';
               ctx.fillRect(wx + 6, wy + 15, 20, 2);
@@ -307,7 +315,7 @@ export class PixelWorldRenderer {
       }
     }
 
-    // 2. Wet Road Reflections when raining (High/Medium quality)
+    // 2. Wet Road Reflections when raining
     if (weather === 'HUJAN' && quality !== 'LOW') {
       ctx.save();
       for (let r = startRow; r <= endRow; r++) {
@@ -322,111 +330,92 @@ export class PixelWorldRenderer {
           }
         }
       }
-      // Mirror vehicle/lamp light pools on wet asphalt
-      if (lightsActive) {
-        for (const lamp of lamps) {
-          if (lamp.x < camX - 100 || lamp.x > camX + viewW + 100 || lamp.y < camY - 100 || lamp.y > camY + viewH + 100) {
-            continue;
-          }
-          ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
-          ctx.fillRect(lamp.x - 10, lamp.y + 8, 20, 34);
-        }
-      }
       ctx.restore();
     }
 
     // 3. Skid Marks
     for (const sm of skidMarks) {
       ctx.strokeStyle = `rgba(15, 23, 42, ${sm.alpha})`;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(sm.x1, sm.y1);
       ctx.lineTo(sm.x2, sm.y2);
       ctx.stroke();
     }
 
-    // 4. World Pickups
-    for (const pk of pickups) {
-      if (pk.collected) continue;
-      if (pk.x < camX - 60 || pk.x > camX + viewW + 60 || pk.y < camY - 60 || pk.y > camY + viewH + 60) continue;
-      const bob = Math.round(Math.sin(timeSec * 4 + pk.x) * 3);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(pk.x - 8, pk.y + 6, 16, 5);
-      if (pk.kind === 'CASH') {
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(pk.x - 9, pk.y - 6 + bob, 18, 12);
-        ctx.fillStyle = '#bbf7d0';
-        ctx.fillRect(pk.x - 5, pk.y - 3 + bob, 10, 6);
-      } else if (pk.kind === 'MEDKIT') {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(pk.x - 9, pk.y - 7 + bob, 18, 14);
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(pk.x - 2, pk.y - 4 + bob, 4, 8);
-        ctx.fillRect(pk.x - 4, pk.y - 2 + bob, 8, 4);
-      } else {
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(pk.x - 7, pk.y - 7 + bob, 14, 14);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(pk.x - 4, pk.y - 4 + bob, 8, 5);
-      }
-    }
-
-    // 5. Active Mission Ground Beacon
-    if (activeMissionTarget) {
-      const pulse = 1 + Math.sin(timeSec * 5) * 0.14;
-      const rad = 32 * pulse;
+    // 4. GPS Route Waypoint Line
+    const activeTarget = player.gpsWaypoint || activeMissionTarget;
+    if (activeTarget) {
       ctx.save();
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
       ctx.lineWidth = 3;
+      ctx.setLineDash([8, 8]);
       ctx.beginPath();
-      ctx.arc(activeMissionTarget.x, activeMissionTarget.y, rad, 0, Math.PI * 2);
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(activeTarget.x, activeTarget.y);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.setLineDash([]);
+
+      // Waypoint Beacon Beacon Pulse
+      const pulse = 14 + Math.sin(timeSec * 6) * 4;
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
       ctx.beginPath();
-      ctx.arc(activeMissionTarget.x, activeMissionTarget.y, rad * 0.75, 0, Math.PI * 2);
+      ctx.arc(activeTarget.x, activeTarget.y, pulse + 6, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(activeTarget.x, activeTarget.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Waypoint text
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(activeTarget.x - 30, activeTarget.y - 24, 60, 16);
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.fillText(activeTarget.label.slice(0, 10), activeTarget.x, activeTarget.y - 12);
       ctx.restore();
     }
 
-    // 6. Building Drop Shadows & Structures
-    const visibleBuildings = buildings.filter(
-      (b) =>
-        b.x + b.w + 80 >= camX &&
-        b.x - 80 <= camX + viewW &&
-        b.y + b.h + 80 >= camY &&
-        b.y - 80 <= camY + viewH
-    );
+    // 5. World Pickups
+    for (const pk of pickups) {
+      if (pk.collected) continue;
+      if (pk.x < camX - 40 || pk.x > camX + viewW + 40 || pk.y < camY - 40 || pk.y > camY + viewH + 40) continue;
+      const bob = Math.sin(timeSec * 4 + pk.x) * 3;
+      ctx.fillStyle = pk.kind === 'CASH' ? '#10b981' : pk.kind === 'FUEL_CAN' ? '#ef4444' : '#f59e0b';
+      ctx.fillRect(pk.x - 7, pk.y - 7 + bob, 14, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(pk.kind === 'CASH' ? 'Rp' : pk.kind === 'FUEL_CAN' ? '⛽' : '☕', pk.x, pk.y + 3 + bob);
+    }
 
+    // 6. Building Drop Shadows
     if (quality !== 'LOW') {
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
-      for (const b of visibleBuildings) {
-        const mult = Math.min(2.4, 0.8 + b.floors * 0.28);
-        ctx.fillRect(
-          b.x + lighting.shadowDx * mult,
-          b.y + lighting.shadowDy * mult,
-          b.w,
-          b.h
-        );
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
+      for (const b of buildings) {
+        if (b.x > camX + viewW + 60 || b.x + b.w < camX - 60 || b.y > camY + viewH + 60 || b.y + b.h < camY - 60) continue;
+        ctx.fillRect(b.x + lighting.shadowDx, b.y + lighting.shadowDy, b.w, b.h);
       }
     }
 
-    for (const b of visibleBuildings) {
+    // 7. Buildings
+    for (const b of buildings) {
+      if (b.x > camX + viewW + 60 || b.x + b.w < camX - 60 || b.y > camY + viewH + 60 || b.y + b.h < camY - 60) continue;
       this.drawBuilding(ctx, b, lightsActive, timeSec);
     }
 
-    // 7. Vehicles
+    // 8. Vehicles
     const visibleVehicles = vehicles.filter(
-      (v) => v.x + 120 >= camX && v.x - 120 <= camX + viewW && v.y + 120 >= camY && v.y - 120 <= camY + viewH
+      (v) => v.x > camX - 90 && v.x < camX + viewW + 90 && v.y > camY - 90 && v.y < camY + viewH + 90
     );
     for (const v of visibleVehicles) {
-      this.drawVehicle(ctx, v, lightsActive, timeSec, quality);
+      this.drawVehicle(ctx, v, lightsActive, timeSec);
     }
 
-    // 8. NPCs
+    // 9. NPCs
     for (const npc of npcs) {
-      if (npc.x < camX - 60 || npc.x > camX + viewW + 60 || npc.y < camY - 60 || npc.y > camY + viewH + 60) {
-        continue;
-      }
+      if (npc.x < camX - 50 || npc.x > camX + viewW + 50 || npc.y < camY - 50 || npc.y > camY + viewH + 50) continue;
       this.drawCharacter(
         ctx,
         npc.x,
@@ -435,55 +424,42 @@ export class PixelWorldRenderer {
         npc.walkPhase,
         npc.shirtColor,
         npc.pantsColor,
-        npc.role === 'POLICE' ? '#1e3a8a' : null,
-        '#f5d0a9',
+        null,
+        '#fbd29e',
         npc.hairColor,
-        npc.role === 'POLICE' ? '#facc15' : '#0f172a'
+        '#f59e0b',
+        false,
+        npc.speechText,
+        npc.reactionIcon
       );
-      if (npc.speechText && npc.speechTimer > 0) {
-        ctx.save();
-        ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
-        const tw = ctx.measureText(npc.speechText).width;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.fillRect(npc.x - tw / 2 - 6, npc.y - 34, tw + 12, 18);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(npc.x - tw / 2 - 6, npc.y - 34, tw + 12, 18);
-        ctx.fillStyle = '#f8fafc';
-        ctx.textAlign = 'center';
-        ctx.fillText(npc.speechText, npc.x, npc.y - 21);
-        ctx.restore();
-      }
     }
 
-    // 9. Player (if on foot)
+    // 10. Player Character (if on foot)
     if (!player.inVehicleUid) {
-      const outfit = OUTFIT_CATALOG.find((o) => o.id === player.equippedOutfit) || OUTFIT_CATALOG[0];
+      const outfitSpec = OUTFIT_CATALOG.find((o) => o.id === player.equippedOutfit) || OUTFIT_CATALOG[0];
       this.drawCharacter(
         ctx,
         player.x,
         player.y,
         player.angle,
         player.walkPhase,
-        outfit.shirtColor,
-        outfit.pantsColor,
-        outfit.hatColor,
-        '#eec39a',
-        '#18181b',
-        outfit.accentColor,
+        outfitSpec.shirtColor,
+        outfitSpec.pantsColor,
+        outfitSpec.hatColor,
+        '#fbd29e',
+        '#0f172a',
+        outfitSpec.accentColor,
         true
       );
     }
 
-    // 10. Trees & Swaying Tropical Foliage
+    // 11. Trees & Tropical Foliage
     for (const tree of trees) {
-      if (tree.x < camX - 70 || tree.x > camX + viewW + 70 || tree.y < camY - 70 || tree.y > camY + viewH + 70) {
-        continue;
-      }
+      if (tree.x < camX - 70 || tree.x > camX + viewW + 70 || tree.y < camY - 70 || tree.y > camY + viewH + 70) continue;
       this.drawTree(ctx, tree, timeSec, lighting.shadowDx, lighting.shadowDy, quality);
     }
 
-    // 11. Traffic Lights & Street Lamps
+    // 12. Traffic Lights & Street Lamps
     for (const tl of trafficLights) {
       if (tl.x < camX - 80 || tl.x > camX + viewW + 80 || tl.y < camY - 80 || tl.y > camY + viewH + 80) continue;
       this.drawTrafficLight(ctx, tl);
@@ -497,7 +473,7 @@ export class PixelWorldRenderer {
       ctx.fillRect(lamp.x - 4, lamp.y - 19, 8, 5);
     }
 
-    // 12. Particles (Smoke, Exhaust, Sparks, Dust)
+    // 13. Particles
     for (const p of particles) {
       const alpha = Math.max(0, p.life / p.maxLife);
       ctx.globalAlpha = alpha;
@@ -508,7 +484,7 @@ export class PixelWorldRenderer {
 
     ctx.restore();
 
-    // 13. Weather & Day/Night Ambient Overlay + Dynamic Light Cones
+    // 14. Weather & Day/Night Ambient Tint
     if (weather === 'MENDUNG') {
       ctx.fillStyle = 'rgba(30, 41, 59, 0.24)';
       ctx.fillRect(0, 0, viewW, viewH);
@@ -524,16 +500,14 @@ export class PixelWorldRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Additive Night/Rain Streetlamp Glow & Vehicle Headlights
+    // 15. Night Streetlamp Glow & Vehicle Headlight Cones
     if (lightsActive && quality !== 'LOW') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.translate(-Math.round(camX), -Math.round(camY));
 
       for (const lamp of lamps) {
-        if (lamp.x < camX - 120 || lamp.x > camX + viewW + 120 || lamp.y < camY - 120 || lamp.y > camY + viewH + 120) {
-          continue;
-        }
+        if (lamp.x < camX - 120 || lamp.x > camX + viewW + 120 || lamp.y < camY - 120 || lamp.y > camY + viewH + 120) continue;
         const grad = ctx.createRadialGradient(lamp.x, lamp.y - 14, 4, lamp.x, lamp.y - 14, 72);
         grad.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
         grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
@@ -548,37 +522,35 @@ export class PixelWorldRenderer {
           ctx.save();
           ctx.translate(v.x, v.y);
           ctx.rotate(v.angle);
-          // Forward headlight beam
-          const hGrad = ctx.createLinearGradient(0, 0, 145, 0);
-          hGrad.addColorStop(0, 'rgba(254, 249, 195, 0.36)');
+          const hGrad = ctx.createLinearGradient(0, 0, 150, 0);
+          hGrad.addColorStop(0, 'rgba(254, 249, 195, 0.38)');
           hGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
           ctx.fillStyle = hGrad;
           ctx.beginPath();
           ctx.moveTo(v.height * 0.45, -v.width * 0.32);
-          ctx.lineTo(v.height * 0.45 + 145, -44);
-          ctx.lineTo(v.height * 0.45 + 145, 44);
+          ctx.lineTo(v.height * 0.45 + 150, -46);
+          ctx.lineTo(v.height * 0.45 + 150, 46);
           ctx.lineTo(v.height * 0.45, v.width * 0.32);
           ctx.closePath();
           ctx.fill();
 
           if (v.sirenOn) {
             const flash = Math.floor(timeSec * 10) % 2 === 0;
-            const sGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 80);
+            const sGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 85);
             sGrad.addColorStop(0, flash ? 'rgba(239, 68, 68, 0.45)' : 'rgba(59, 130, 246, 0.45)');
             sGrad.addColorStop(1, 'rgba(0,0,0,0)');
             ctx.fillStyle = sGrad;
             ctx.beginPath();
-            ctx.arc(0, 0, 80, 0, Math.PI * 2);
+            ctx.arc(0, 0, 85, 0, Math.PI * 2);
             ctx.fill();
           }
           ctx.restore();
         }
       }
-
       ctx.restore();
     }
 
-    // 14. Rain Particle Streaks
+    // 16. Rain Particle Streaks
     if (weather === 'HUJAN') {
       const count = quality === 'HIGH' ? this.rainDrops.length : quality === 'MEDIUM' ? 95 : 45;
       ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
@@ -595,40 +567,167 @@ export class PixelWorldRenderer {
     }
   }
 
+  // High Detail Enterable Interior Room Renderer
+  private renderInterior(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    player: PlayerState,
+    timeSec: number
+  ) {
+    const interior = player.currentInterior!;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    const roomW = 520;
+    const roomH = 360;
+    const rx = (viewW - roomW) / 2;
+    const ry = (viewH - roomH) / 2;
+
+    // Room Drop Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(rx + 8, ry + 8, roomW, roomH);
+
+    // Floor Tiles (Ceramic Checker)
+    for (let x = rx; x < rx + roomW; x += 32) {
+      for (let y = ry; y < ry + roomH; y += 32) {
+        const check = (Math.floor((x - rx) / 32) + Math.floor((y - ry) / 32)) % 2 === 0;
+        ctx.fillStyle = check ? '#f1f5f9' : '#e2e8f0';
+        ctx.fillRect(x, y, 32, 32);
+      }
+    }
+
+    // Perimeter Walls
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(rx, ry, roomW, 20); // Top wall
+    ctx.fillRect(rx, ry, 20, roomH); // Left wall
+    ctx.fillRect(rx + roomW - 20, ry, 20, roomH); // Right wall
+    ctx.fillRect(rx, ry + roomH - 20, roomW, 20); // Bottom wall
+
+    // Exit Doorway Mat at Bottom Center
+    const doorX = rx + roomW / 2;
+    const doorY = ry + roomH - 14;
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(doorX - 32, doorY - 6, 64, 18);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🚪 KELUAR [E]', doorX, doorY + 6);
+
+    // Room-specific Interior Furniture & Props
+    if (interior.type === 'WARUNG_BAKSO') {
+      // Counter with steaming pots
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(rx + 40, ry + 40, 180, 40);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(rx + 60, ry + 44, 28, 28);
+      // Steam
+      const steamY = Math.sin(timeSec * 5) * 6;
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillRect(rx + 72, ry + 28 + steamY, 4, 12);
+
+      // Dining tables & stools
+      for (let i = 0; i < 3; i++) {
+        const tx = rx + 80 + i * 130;
+        const ty = ry + 160;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(tx, ty, 65, 45);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(tx - 12, ty + 12, 10, 20);
+        ctx.fillRect(tx + 67, ty + 12, 10, 20);
+      }
+    } else if (interior.type === 'MINIMARKET') {
+      // Drink refrigerators on top wall
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(rx + 40, ry + 24, roomW - 80, 25);
+      ctx.fillStyle = '#38bdf8';
+      for (let x = rx + 50; x < rx + roomW - 60; x += 40) {
+        ctx.fillRect(x, ry + 26, 32, 20);
+      }
+      // Shelves aisles
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(rx + 60, ry + 110, 160, 36);
+      ctx.fillRect(rx + 60, ry + 180, 160, 36);
+      // Cashier counter
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(rx + roomW - 140, ry + 110, 80, 70);
+    } else if (interior.type === 'BENGKEL') {
+      // Hydraulic lift with car chassis
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(rx + 60, ry + 80, 140, 180);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(rx + 70, ry + 95, 120, 150);
+      // Tool racks
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(rx + roomW - 120, ry + 40, 90, 120);
+    } else if (interior.type === 'SHOWROOM') {
+      // Marble floor shine & spotlight
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(rx + roomW / 2, ry + roomH / 2 - 20, 90, 0, Math.PI * 2);
+      ctx.fill();
+      // Podium car
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(rx + roomW / 2 - 40, ry + roomH / 2 - 50, 80, 45);
+    }
+
+    // Room Header Title
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(rx + roomW / 2 - 120, ry - 32, 240, 28);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeRect(rx + roomW / 2 - 120, ry - 32, 240, 28);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(interior.name, rx + roomW / 2, ry - 14);
+
+    // Player inside the room
+    const outfitSpec = OUTFIT_CATALOG.find((o) => o.id === player.equippedOutfit) || OUTFIT_CATALOG[0];
+    this.drawCharacter(
+      ctx,
+      player.x,
+      player.y,
+      player.angle,
+      player.walkPhase,
+      outfitSpec.shirtColor,
+      outfitSpec.pantsColor,
+      outfitSpec.hatColor,
+      '#fbd29e',
+      '#0f172a',
+      outfitSpec.accentColor,
+      true
+    );
+  }
+
   private drawBuilding(
     ctx: CanvasRenderingContext2D,
     b: Building,
     lightsActive: boolean,
     timeSec: number
   ) {
-    // Facade bottom wall (3/4 top-down depth)
     const wallH = Math.min(28, 10 + b.floors * 3);
     ctx.fillStyle = b.wallColor;
     ctx.fillRect(b.x, b.y + b.h - wallH, b.w, wallH);
 
-    // Main Roof
+    // Roof
     ctx.fillStyle = b.roofColor;
     ctx.fillRect(b.x, b.y, b.w, b.h - wallH * 0.45);
 
-    // Roof border / pixel trim
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
     ctx.lineWidth = 2;
     ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
 
-    // Roof details by building kind
+    // Kind details
     if (b.kind === 'MONUMENT') {
-      // Iconic Menara Siger Lampung golden crown horns
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(b.x + 10, b.y + 16, b.w - 20, b.h - 32);
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(b.x + 22, b.y + 24, b.w - 44, b.h - 48);
-      // Horn peaks
       ctx.fillStyle = '#f59e0b';
       ctx.fillRect(b.x + 6, b.y + 8, 16, 16);
       ctx.fillRect(b.x + b.w - 22, b.y + 8, 16, 16);
       ctx.fillRect(b.x + b.w / 2 - 8, b.y + 4, 16, 20);
     } else if (b.kind === 'SKYSCRAPER' || b.kind === 'MALL') {
-      // Rooftop AC units & helipad/skylight
       ctx.fillStyle = 'rgba(15, 23, 42, 0.4)';
       ctx.fillRect(b.x + 14, b.y + 14, b.w - 28, b.h - wallH - 22);
       ctx.fillStyle = '#94a3b8';
@@ -639,51 +738,41 @@ export class PixelWorldRenderer {
         ctx.fillRect(b.x + b.w / 2 - 42, b.y + 28, 84, 34);
       }
     } else if (b.kind === 'SPBU') {
-      // Gas station pumps under red/white canopy
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(b.x + 20, b.y + b.h - 36, 16, 18);
       ctx.fillRect(b.x + b.w - 36, b.y + b.h - 36, 16, 18);
       ctx.fillStyle = '#2563eb';
       ctx.fillRect(b.x + 10, b.y + 10, b.w - 20, 12);
-    } else if (b.kind === 'MARKET') {
-      // Colorful traditional market stall awnings
-      const colors = ['#dc2626', '#f59e0b', '#10b981', '#0284c7'];
-      for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = colors[i % colors.length];
-        ctx.fillRect(b.x + 12 + i * 68, b.y + 14, 56, 36);
-      }
+    } else if (b.kind === 'JOB_CENTER') {
+      // Ojol shelter canopy
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(b.x + 8, b.y + b.h - 18, b.w - 16, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(b.x + b.w / 2 - 16, b.y + b.h - 16, 32, 8);
+    }
+
+    // Windows
+    const cols = Math.max(2, Math.floor(b.w / 26));
+    const winW = 8;
+    const winH = 7;
+    const spacing = b.w / (cols + 1);
+    ctx.fillStyle = lightsActive ? '#fef08a' : '#94a3b8';
+    for (let c = 1; c <= cols; c++) {
+      ctx.fillRect(b.x + c * spacing - winW / 2, b.y + b.h - wallH + 5, winW, winH);
+    }
+
+    // Enterable doorway mat glow
+    if (b.interaction === 'ENTER_INTERIOR') {
+      const pulse = Math.sin(timeSec * 6) * 0.2 + 0.8;
+      ctx.fillStyle = `rgba(245, 158, 11, ${0.45 * pulse})`;
+      ctx.fillRect(b.doorX - 16, b.doorY - 6, 32, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MASUK', b.doorX, b.doorY + 4);
     } else {
-      // Gabled pixel roof ridge
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.fillRect(b.x + 8, b.y + Math.floor((b.h - wallH) / 2) - 3, b.w - 16, 6);
-    }
-
-    // Facade Windows (lit warmly at night!)
-    const winCols = Math.max(2, Math.floor((b.w - 24) / 22));
-    for (let i = 0; i < winCols; i++) {
-      const wx = b.x + 14 + i * 22;
-      const wy = b.y + b.h - wallH + 6;
-      const lit = lightsActive && (i + b.floors) % 3 !== 0;
-      ctx.fillStyle = lit ? '#fde047' : '#1e293b';
-      ctx.fillRect(wx, wy, 10, 10);
-    }
-
-    // Accent Sign Strip
-    if (b.hasNeonSign) {
-      ctx.fillStyle = b.accentColor;
-      ctx.fillRect(b.x + 12, b.y + b.h - wallH - 4, Math.min(90, b.w - 24), 5);
-    }
-
-    // Interactive Door Marker
-    if (b.interaction !== 'NONE') {
-      const pulse = 0.65 + Math.sin(timeSec * 4) * 0.25;
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(b.doorX - 10, b.y + b.h - 14, 20, 14);
-      ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
-      ctx.fillRect(b.doorX - 11, b.doorY - 6, 22, 12);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(b.doorX - 11, b.doorY - 6, 22, 12);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(b.doorX - 8, b.doorY - 14, 16, 16);
     }
   }
 
@@ -691,31 +780,35 @@ export class PixelWorldRenderer {
     ctx: CanvasRenderingContext2D,
     v: WorldVehicle,
     lightsActive: boolean,
-    timeSec: number,
-    quality: GraphicsQuality
+    timeSec: number
   ) {
     ctx.save();
     ctx.translate(v.x, v.y);
+
+    // Dynamic Suspension Pitch/Bounce Offset
+    ctx.translate(0, v.suspensionOffset * 4);
+
+    // Underglow Neon Glow
+    if (v.upgrades.underglowColor) {
+      ctx.save();
+      ctx.fillStyle = v.upgrades.underglowColor;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, v.height * 0.65, v.width * 0.75, v.angle, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.rotate(v.angle);
 
     const len = v.height;
     const wid = v.width;
 
-    // Ground shadow
-    if (quality !== 'LOW') {
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
-      ctx.fillRect(-len / 2 + 4, -wid / 2 + 4, len, wid);
-    }
+    // Vehicle Shadow
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+    ctx.fillRect(-len / 2 + 3, -wid / 2 + 4, len, wid);
 
-    // Underglow neon (if upgraded)
-    if (v.upgrades.underglowColor) {
-      ctx.fillStyle = v.upgrades.underglowColor;
-      ctx.globalAlpha = 0.38;
-      ctx.fillRect(-len / 2 - 4, -wid / 2 - 4, len + 8, wid + 8);
-      ctx.globalAlpha = 1;
-    }
-
-    // Animated Wheels
+    // Wheels
     const drawWheel = (wx: number, wy: number, steer: number) => {
       ctx.save();
       ctx.translate(wx, wy);
@@ -729,39 +822,33 @@ export class PixelWorldRenderer {
     };
 
     if (v.vehicleClass === 'MOTOR') {
-      // 2 wheels
       drawWheel(len * 0.34, 0, v.steerAngle);
       drawWheel(-len * 0.34, 0, 0);
-      // Motorcycle body
       ctx.fillStyle = v.color;
       ctx.fillRect(-len * 0.38, -wid * 0.32, len * 0.76, wid * 0.64);
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-len * 0.25, -wid * 0.24, len * 0.36, wid * 0.48); // seat
+      ctx.fillRect(-len * 0.25, -wid * 0.24, len * 0.36, wid * 0.48);
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(len * 0.18, -wid * 0.45, 4, wid * 0.9); // handlebars
+      ctx.fillRect(len * 0.18, -wid * 0.45, 4, wid * 0.9);
     } else {
-      // 4 wheels
       drawWheel(len * 0.32, -wid * 0.48, v.steerAngle);
       drawWheel(len * 0.32, wid * 0.48, v.steerAngle);
       drawWheel(-len * 0.32, -wid * 0.48, 0);
       drawWheel(-len * 0.32, wid * 0.48, 0);
 
-      // Chassis
+      // Body chassis
       ctx.fillStyle = v.color;
       ctx.fillRect(-len / 2, -wid / 2, len, wid);
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(-len / 2, -wid / 2, len, wid);
 
-      // Class-specific pixel roof & details
       if (v.vehicleClass === 'PIKAP') {
-        // Cab + dark cargo bed
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-len * 0.44, -wid * 0.38, len * 0.42, wid * 0.76);
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(len * 0.14, -wid * 0.38, len * 0.16, wid * 0.76);
       } else if (v.vehicleClass === 'TRUK' || v.vehicleClass === 'KURIR') {
-        // Long cargo box + front cabin
         ctx.fillStyle = v.vehicleClass === 'TRUK' ? '#f8fafc' : '#fed7aa';
         ctx.fillRect(-len * 0.46, -wid * 0.44, len * 0.62, wid * 0.88);
         ctx.fillStyle = '#94a3b8';
@@ -769,7 +856,6 @@ export class PixelWorldRenderer {
         ctx.fillStyle = '#0ea5e9';
         ctx.fillRect(len * 0.24, -wid * 0.4, len * 0.14, wid * 0.8);
       } else {
-        // Windshield & Rear glass + roof
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(len * 0.1, -wid * 0.38, len * 0.16, wid * 0.76);
         ctx.fillStyle = '#0f172a';
@@ -778,7 +864,6 @@ export class PixelWorldRenderer {
         ctx.fillRect(-len * 0.16, -wid * 0.34, len * 0.22, wid * 0.68);
 
         if (v.vehicleClass === 'SPORT') {
-          // Racing stripes & rear spoiler
           ctx.fillStyle = '#f8fafc';
           ctx.fillRect(-len * 0.45, -3, len * 0.9, 6);
           ctx.fillStyle = '#09090b';
@@ -786,7 +871,6 @@ export class PixelWorldRenderer {
         }
 
         if (v.isPolice) {
-          // Police stripes & flashing lightbar
           ctx.fillStyle = '#1e3a8a';
           ctx.fillRect(-len * 0.18, -wid * 0.48, len * 0.36, wid * 0.96);
           const flash = Math.floor(timeSec * 10) % 2 === 0;
@@ -803,10 +887,16 @@ export class PixelWorldRenderer {
     ctx.fillRect(len * 0.46, -wid * 0.36, 3, 4);
     ctx.fillRect(len * 0.46, wid * 0.36 - 4, 3, 4);
 
-    // Brake tail-lights
+    // Brake lights
     ctx.fillStyle = v.braking ? '#ff1e1e' : '#7f1d1d';
     ctx.fillRect(-len * 0.5, -wid * 0.36, 3, 4);
     ctx.fillRect(-len * 0.5, wid * 0.36 - 4, 3, 4);
+
+    // Brake ground glow reflection
+    if (v.braking) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+      ctx.fillRect(-len * 0.5 - 14, -wid * 0.4, 14, wid * 0.8);
+    }
 
     ctx.restore();
   }
@@ -823,7 +913,9 @@ export class PixelWorldRenderer {
     skinColor: string,
     hairColor: string,
     accentColor: string,
-    isPlayer = false
+    isPlayer = false,
+    speechText: string | null = null,
+    reactionIcon?: 'EXCLAMATION' | 'TALK' | 'SCARED' | null
   ) {
     ctx.save();
     ctx.translate(x, y);
@@ -833,11 +925,10 @@ export class PixelWorldRenderer {
     ctx.fillRect(-7, 4, 14, 6);
 
     if (isPlayer) {
-      // Subtle ring under player for visibility
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, 2, 11, 0, Math.PI * 2);
+      ctx.arc(0, 2, 12, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -875,6 +966,43 @@ export class PixelWorldRenderer {
     }
 
     ctx.restore();
+
+    // Reaction Icons (Floating above character)
+    if (reactionIcon === 'EXCLAMATION') {
+      ctx.save();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(x, y - 24, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', x, y - 20);
+      ctx.restore();
+    } else if (reactionIcon === 'SCARED') {
+      ctx.save();
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('💦', x, y - 22);
+      ctx.restore();
+    }
+
+    // Speech Bubble
+    if (speechText) {
+      ctx.save();
+      ctx.font = 'bold 10px sans-serif';
+      const textW = ctx.measureText(speechText).width;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1;
+      ctx.fillRect(x - textW / 2 - 6, y - 38, textW + 12, 16);
+      ctx.strokeRect(x - textW / 2 - 6, y - 38, textW + 12, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.fillText(speechText, x, y - 26);
+      ctx.restore();
+    }
   }
 
   private drawTree(
@@ -925,10 +1053,9 @@ export class PixelWorldRenderer {
       ctx.fillRect(-4, -3, 3, 3);
       ctx.fillRect(2, 1, 3, 3);
     } else {
-      // Banyan / Tropical Shade Tree
       ctx.fillStyle = '#14532d';
       ctx.fillRect(-13 * s + sway * 0.3, -13 * s, 26 * s, 26 * s);
-      ctx.fillStyle = '#16a34a';
+      ctx.fillStyle = '#166534';
       ctx.fillRect(-10 * s + sway * 0.6, -10 * s, 20 * s, 20 * s);
       ctx.fillStyle = '#4ade80';
       ctx.fillRect(-6 * s + sway * 0.8, -7 * s, 9 * s, 8 * s);

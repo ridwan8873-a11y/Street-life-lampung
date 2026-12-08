@@ -10,6 +10,13 @@ export type TimePhase = 'PAGI' | 'SIANG' | 'SORE' | 'MALAM';
 export type WeatherType = 'CERAH' | 'MENDUNG' | 'HUJAN';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
+export type RadioStation =
+  | 'OFF'
+  | 'DANGDUT_KOPLO'
+  | 'RETRO_WAVE'
+  | 'POP_MELAYU'
+  | 'BERITA_KOTA';
+
 export type VehicleClass =
   | 'MOTOR'
   | 'KELUARGA'
@@ -34,7 +41,8 @@ export type TileType =
   | 'RICE_FIELD'
   | 'PLANTATION'
   | 'DOCK'
-  | 'HILL';
+  | 'HILL'
+  | 'PARKING_BAY';
 
 export type BuildingKind =
   | 'SKYSCRAPER'
@@ -46,6 +54,10 @@ export type BuildingKind =
   | 'MARKET'
   | 'RUKO'
   | 'WARUNG'
+  | 'MINIMARKET'
+  | 'CAFE'
+  | 'HOSPITAL'
+  | 'JOB_CENTER'
   | 'SCHOOL'
   | 'TERMINAL'
   | 'FARM_HOUSE'
@@ -68,9 +80,27 @@ export type InteractionType =
   | 'HOUSE_BUY'
   | 'HOUSE_HOME'
   | 'MISSION_BOARD'
+  | 'JOB_CENTER'
   | 'POLICE_BRIBE'
   | 'PICKUP_ITEM'
-  | 'NPC_TALK';
+  | 'NPC_TALK'
+  | 'ENTER_INTERIOR';
+
+export type InteriorRoomType =
+  | 'NONE'
+  | 'WARUNG_BAKSO'
+  | 'MINIMARKET'
+  | 'BENGKEL'
+  | 'SHOWROOM'
+  | 'RUMAH_AMAN';
+
+export interface InteriorState {
+  type: InteriorRoomType;
+  buildingId: string;
+  name: string;
+  exitX: number;
+  exitY: number;
+}
 
 export interface Building {
   id: string;
@@ -90,6 +120,7 @@ export interface Building {
   interaction: InteractionType;
   houseId?: string;
   hasNeonSign?: boolean;
+  interiorType?: InteriorRoomType;
 }
 
 export interface TreeProp {
@@ -126,6 +157,8 @@ export interface VehicleSpec {
   brake: number;
   handling: number;
   maxHp: number;
+  maxFuel: number;
+  fuelEconomy: number; // km per liter
   width: number;
   height: number;
   defaultColor: string;
@@ -135,8 +168,11 @@ export interface VehicleSpec {
 export interface VehicleUpgrades {
   engineLevel: number; // 0..3
   handlingLevel: number; // 0..3
+  brakesLevel: number; // 0..3
+  suspensionLevel: number; // 0..3
   armorLevel: number; // 0..3
   turbo: boolean;
+  nitro: boolean;
   underglowColor: string | null;
 }
 
@@ -145,6 +181,8 @@ export interface OwnedVehicle {
   specId: string;
   color: string;
   hp: number;
+  fuel: number;
+  maxFuel: number;
   upgrades: VehicleUpgrades;
 }
 
@@ -166,6 +204,10 @@ export interface WorldVehicle {
   color: string;
   hp: number;
   maxHp: number;
+  fuel: number;
+  maxFuel: number;
+  suspensionOffset: number; // pitch/bounce: -1..1
+  radioStation: RadioStation;
   isPlayerOwned: boolean;
   isTraffic: boolean;
   isPolice: boolean;
@@ -209,8 +251,9 @@ export interface InventoryItemSpec {
   price: number;
   healHp: number;
   restoreStamina: number;
+  fuelRestore?: number; // refuel can
   description: string;
-  category: 'FOOD' | 'DRINK' | 'MEDKIT' | 'CARGO';
+  category: 'FOOD' | 'DRINK' | 'MEDKIT' | 'CARGO' | 'FUEL';
 }
 
 export interface InventoryStack {
@@ -264,6 +307,30 @@ export interface ActiveMissionState {
   startedAt: number;
 }
 
+export type PlayerJobType =
+  | 'NONE'
+  | 'OJOL'
+  | 'TAKSI'
+  | 'KURIR_PAKET'
+  | 'SOPIR_TRUK';
+
+export interface ActiveJobState {
+  type: PlayerJobType;
+  title: string;
+  clientName: string;
+  pickupLabel: string;
+  pickupX: number;
+  pickupY: number;
+  dropLabel: string;
+  dropX: number;
+  dropY: number;
+  stage: 'PICKUP' | 'DELIVER';
+  payout: number;
+  timerRemaining?: number | null;
+  shiftEarnings: number;
+  completedJobsCount: number;
+}
+
 export interface NPCEntity {
   id: string;
   name: string;
@@ -276,22 +343,32 @@ export interface NPCEntity {
   shirtColor: string;
   pantsColor: string;
   hairColor: string;
-  role: 'CITIZEN' | 'VENDOR' | 'FARMER' | 'FISHER' | 'POLICE';
+  role: 'CITIZEN' | 'VENDOR' | 'FARMER' | 'FISHER' | 'POLICE' | 'PASSENGER';
   district: DistrictId;
-  state: 'WALK' | 'IDLE' | 'FLEE' | 'CHASE' | 'SHOPPING';
+  state:
+    | 'WALK'
+    | 'IDLE'
+    | 'FLEE'
+    | 'CHASE'
+    | 'SHOPPING'
+    | 'CROSSING'
+    | 'SITTING'
+    | 'SCARED';
   targetX: number;
   targetY: number;
   stateTimer: number;
   speechText: string | null;
   speechTimer: number;
   hp: number;
+  reactionIcon?: 'EXCLAMATION' | 'TALK' | 'SCARED' | null;
+  reactionTimer?: number;
 }
 
 export interface WorldPickup {
   id: string;
   x: number;
   y: number;
-  kind: 'CASH' | 'MEDKIT' | 'COFFEE' | 'PACKAGE';
+  kind: 'CASH' | 'MEDKIT' | 'COFFEE' | 'PACKAGE' | 'FUEL_CAN';
   amount: number;
   label: string;
   collected: boolean;
@@ -307,7 +384,7 @@ export interface Particle {
   maxLife: number;
   size: number;
   color: string;
-  kind: 'SMOKE' | 'SPARK' | 'SPLASH' | 'DUST' | 'EXHAUST';
+  kind: 'SMOKE' | 'SPARK' | 'SPLASH' | 'DUST' | 'EXHAUST' | 'NITRO';
 }
 
 export interface SkidMark {
@@ -333,7 +410,7 @@ export interface PlayerState {
   reputation: number;
   wantedLevel: number; // 0..5
   wantedHeat: number; // 0..100
-  wantedCooldown: number; // seconds to lose wanted when out of sight
+  wantedCooldown: number;
   inVehicleUid: string | null;
   equippedOutfit: OutfitId;
   ownedOutfits: OutfitId[];
@@ -343,6 +420,9 @@ export interface PlayerState {
   completedMissions: string[];
   discoveredLandmarks: string[];
   activeMission: ActiveMissionState | null;
+  activeJob: ActiveJobState | null;
+  currentInterior: InteriorState | null;
+  gpsWaypoint: { x: number; y: number; label: string } | null;
 }
 
 export interface GameSettings {
@@ -351,6 +431,7 @@ export interface GameSettings {
   sfxEnabled: boolean;
   touchControlsMode: 'AUTO' | 'ALWAYS_ON' | 'OFF';
   timeSpeed: number; // 1 = normal
+  radioVolume: number; // 0..1
 }
 
 export interface SavedGameData {
@@ -365,7 +446,13 @@ export interface SavedGameData {
 export interface ContextPrompt {
   label: string;
   sublabel?: string;
-  actionType: 'ENTER_VEHICLE' | 'INTERACT_BUILDING' | 'PICKUP' | 'TALK_NPC';
+  actionType:
+    | 'ENTER_VEHICLE'
+    | 'INTERACT_BUILDING'
+    | 'PICKUP'
+    | 'TALK_NPC'
+    | 'ENTER_INTERIOR'
+    | 'JOB_ACTION';
   targetId: string;
 }
 

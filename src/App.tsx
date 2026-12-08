@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   sfxEnabled: true,
   touchControlsMode: 'AUTO',
   timeSpeed: 1,
+  radioVolume: 0.55,
 };
 
 function createInitialPlayer(): PlayerState {
@@ -73,11 +74,16 @@ function createInitialPlayer(): PlayerState {
         specId: 'motor_bebek',
         color: '#dc2626',
         hp: 90,
+        fuel: 100,
+        maxFuel: 100,
         upgrades: {
           engineLevel: 0,
           handlingLevel: 0,
+          brakesLevel: 0,
+          suspensionLevel: 0,
           armorLevel: 0,
           turbo: false,
+          nitro: false,
           underglowColor: null,
         },
       },
@@ -90,6 +96,9 @@ function createInitialPlayer(): PlayerState {
     completedMissions: [],
     discoveredLandmarks: ['BANDAR_LAMPUNG'],
     activeMission: null,
+    activeJob: null,
+    currentInterior: null,
+    gpsWaypoint: null,
   };
 }
 
@@ -304,6 +313,15 @@ export default function App() {
     const p = playerRef.current;
     const sim = simRef.current;
 
+    if (p.currentInterior) {
+      p.x = p.currentInterior.exitX;
+      p.y = p.currentInterior.exitY;
+      p.currentInterior = null;
+      soundEngine.playClick();
+      syncHudSnapshot();
+      return;
+    }
+
     if (p.inVehicleUid) {
       const v = sim.vehicles.find((veh) => veh.uid === p.inVehicleUid);
       if (v) {
@@ -338,12 +356,29 @@ export default function App() {
         });
       }
       syncHudSnapshot();
+    } else if (prompt.actionType === 'ENTER_INTERIOR') {
+      const b = world.buildings.find((bld) => bld.id === prompt.targetId);
+      if (!b) return;
+      soundEngine.playClick();
+      p.currentInterior = {
+        type: b.interiorType || 'WARUNG_BAKSO',
+        buildingId: b.id,
+        name: b.name,
+        exitX: b.doorX,
+        exitY: b.doorY + 28,
+      };
+      syncHudSnapshot();
     } else if (prompt.actionType === 'INTERACT_BUILDING') {
       const b = world.buildings.find((bld) => bld.id === prompt.targetId);
       if (!b) return;
       soundEngine.playClick();
       setContextHouseId(b.houseId);
-      if (b.interaction !== 'NONE' && b.interaction !== 'PICKUP_ITEM' && b.interaction !== 'NPC_TALK') {
+      if (
+        b.interaction !== 'NONE' &&
+        b.interaction !== 'PICKUP_ITEM' &&
+        b.interaction !== 'NPC_TALK' &&
+        b.interaction !== 'ENTER_INTERIOR'
+      ) {
         setActiveModal(b.interaction === 'HOUSE_HOME' ? 'HOUSE_BUY' : b.interaction);
       }
     } else if (prompt.actionType === 'TALK_NPC') {
@@ -428,17 +463,17 @@ export default function App() {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           // Step traffic & NPCs for living backdrop
-          simRef.current.step(
+          simRef.current.update(
             dt,
             dummyPlayer,
+            menuTimeState,
             { up: false, down: false, left: false, right: false, sprint: false, brake: false },
             { moveX: 0, moveY: 0, sprint: false, gas: false, brake: false, steerLeft: false, steerRight: false },
-            menuTimeState,
             {
               onToast: () => {},
-              onMissionComplete: () => {},
-              onMissionFailed: () => {},
-              onDistrictChanged: () => {},
+              onMissionComplete: (_title: string, _money: number, _rep: number) => {},
+              onMissionFailed: (_title: string) => {},
+              onDistrictChanged: (_d: DistrictId) => {},
               onPlayerWasted: () => {},
             }
           );
@@ -485,8 +520,8 @@ export default function App() {
       soundEngine.updateContinuous({
         driving: false,
         speedRatio: 0,
-        isMotor: false,
-        isTruck: false,
+        vehicleClass: 'MOTOR',
+        hasTurbo: false,
         sirenActive: false,
         raining: false,
         timeSec: 0,
@@ -505,23 +540,23 @@ export default function App() {
       const paused = !!activeModal || showWorldMap;
 
       if (!paused) {
-        simRef.current.step(
+        simRef.current.update(
           dt,
           playerRef.current,
+          timeStateRef.current,
           keysRef.current,
           touchRef.current,
-          timeStateRef.current,
           {
             onToast: showToast,
-            onMissionComplete: (title, money, rep) => {
+            onMissionComplete: (title: string, money: number, rep: number) => {
               setMissionBanner({ title, money, rep });
               window.setTimeout(() => setMissionBanner(null), 4000);
               persistGame(true);
             },
-            onMissionFailed: (title) => {
+            onMissionFailed: (title: string) => {
               showToast(`Misi "${title}" gagal! Coba lagi dari Papan Misi.`, 'danger');
             },
-            onDistrictChanged: (d) => {
+            onDistrictChanged: (d: DistrictId) => {
               const info = DISTRICT_INFO[d];
               setDistrictBanner({ name: info.name, subtitle: info.subtitle });
               window.setTimeout(() => setDistrictBanner(null), 3400);
@@ -638,11 +673,16 @@ export default function App() {
       specId: spec.id,
       color: spec.defaultColor,
       hp: spec.maxHp,
+      fuel: spec.maxFuel,
+      maxFuel: spec.maxFuel,
       upgrades: {
         engineLevel: 0,
         handlingLevel: 0,
+        brakesLevel: 0,
+        suspensionLevel: 0,
         armorLevel: 0,
         turbo: false,
+        nitro: false,
         underglowColor: null,
       },
     };

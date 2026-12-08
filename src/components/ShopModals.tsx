@@ -42,6 +42,7 @@ export type ActiveModalType =
   | 'WARUNG'
   | 'SPBU'
   | 'HOUSE_BUY'
+  | 'JOB_CENTER'
   | 'MISSION_BOARD'
   | 'INVENTORY'
   | 'GARAGE'
