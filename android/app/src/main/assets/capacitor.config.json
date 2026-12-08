@@ -1,0 +1,14 @@
+{
+	"appId": "com.rafkastudios.streetlifelampung",
+	"appName": "Street Life: Lampung",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#090d16",
+		"allowMixedContent": true,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	}
+}
