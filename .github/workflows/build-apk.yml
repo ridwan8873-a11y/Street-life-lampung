@@ -31,28 +31,40 @@ jobs:
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          mkdir -p "$SDK_ROOT"
+          echo "Using SDK_ROOT=$SDK_ROOT"
 
-          SDKMANAGER=""
-          if command -v sdkmanager >/dev/null 2>&1; then
-            SDKMANAGER="$(command -v sdkmanager)"
+          RUN_AS=""
+          if [ ! -w "$SDK_ROOT" ] && command -v sudo >/dev/null 2>&1; then
+            RUN_AS="sudo"
+          fi
+
+          if [ ! -d "$SDK_ROOT/platforms/android-34" ] || [ ! -d "$SDK_ROOT/build-tools/34.0.0" ]; then
+            SDKMANAGER=""
+            if command -v sdkmanager >/dev/null 2>&1; then
+              SDKMANAGER="$(command -v sdkmanager)"
+            else
+              SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+            fi
+
+            if [ -z "$SDKMANAGER" ]; then
+              SDK_ROOT="$HOME/android-sdk"
+              RUN_AS=""
+              mkdir -p "$SDK_ROOT/cmdline-tools"
+              curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+              unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+              rm -f /tmp/cmdline-tools.zip
+              mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+              chmod +x "$SDKMANAGER"
+            fi
+
+            yes | $RUN_AS "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            $RUN_AS "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           else
-            SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+            echo "Android 34 & Build Tools 34.0.0 already installed."
+            $RUN_AS mkdir -p "$SDK_ROOT/licenses" || true
+            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" | $RUN_AS tee "$SDK_ROOT/licenses/android-sdk-license" >/dev/null || true
           fi
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Downloading Android command-line tools..."
-            mkdir -p "$SDK_ROOT/cmdline-tools"
-            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            rm -f /tmp/cmdline-tools.zip
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          fi
-
-          chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
