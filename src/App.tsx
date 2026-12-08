@@ -99,6 +99,8 @@ function createInitialPlayer(): PlayerState {
     activeJob: null,
     currentInterior: null,
     gpsWaypoint: null,
+    storyState: 'ACT_1_START',
+    activeRandomEvent: null,
   };
 }
 

@@ -8,7 +8,7 @@ export type DistrictId =
 
 export type TimePhase = 'PAGI' | 'SIANG' | 'SORE' | 'MALAM';
 export type WeatherType = 'CERAH' | 'MENDUNG' | 'HUJAN';
-export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
+export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 
 export type RadioStation =
   | 'OFF'
@@ -395,6 +395,41 @@ export interface SkidMark {
   alpha: number;
 }
 
+export type RandomEventType =
+  | 'ACCIDENT'
+  | 'NPC_DISTRESS'
+  | 'VEHICLE_BREAKDOWN'
+  | 'TAXI_PASSENGER'
+  | 'CRIME_SCENE'
+  | 'POLICE_CHASE';
+
+export interface RandomEventInstance {
+  id: string;
+  type: RandomEventType;
+  title: string;
+  description: string;
+  x: number;
+  y: number;
+  district: DistrictId;
+  rewardMoney: number;
+  rewardRep: number;
+  active: boolean;
+}
+
+export interface StoryDialogPrompt {
+  id: string;
+  speaker: string;
+  title: string;
+  text: string;
+  options: {
+    label: string;
+    effectText: string;
+    moneyDelta?: number;
+    repDelta?: number;
+    nextStoryState?: string;
+  }[];
+}
+
 export interface PlayerState {
   x: number;
   y: number;
@@ -423,6 +458,8 @@ export interface PlayerState {
   activeJob: ActiveJobState | null;
   currentInterior: InteriorState | null;
   gpsWaypoint: { x: number; y: number; label: string } | null;
+  storyState: string;
+  activeRandomEvent: RandomEventInstance | null;
 }
 
 export interface GameSettings {
