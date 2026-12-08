@@ -15,8 +15,6 @@ import {
   Check,
   LogOut,
   Fuel,
-  Maximize2,
-  Smartphone,
 } from 'lucide-react';
 import {
   GameSettings,
@@ -77,9 +75,6 @@ interface ShopModalsProps {
   onClearWanted: (cost: number) => void;
   onRefuelSPBU: () => void;
   onUpdateSettings: (next: GameSettings) => void;
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
-  onLockLandscape: () => void;
   onSaveGame: () => void;
   onExitToMenu: () => void;
 }
@@ -106,9 +101,6 @@ export const ShopModals: React.FC<ShopModalsProps> = ({
   onClearWanted,
   onRefuelSPBU,
   onUpdateSettings,
-  isFullscreen,
-  onToggleFullscreen,
-  onLockLandscape,
   onSaveGame,
   onExitToMenu,
 }) => {
@@ -795,36 +787,6 @@ export const ShopModals: React.FC<ShopModalsProps> = ({
                       {opt.label}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {/* Screen Mode: Fullscreen & Landscape HP Miring */}
-              <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-white">Layar Penuh & Mode HP Miring</div>
-                  <div className="text-xs text-slate-400">
-                    Buka tampilan layar penuh dan kunci orientasi mendatar (Landscape) di HP
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={onToggleFullscreen}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer whitespace-nowrap ${
-                      isFullscreen
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                    }`}
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span>{isFullscreen ? 'Layar Penuh Aktif' : 'Aktifkan Layar Penuh'}</span>
-                  </button>
-                  <button
-                    onClick={onLockLandscape}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer whitespace-nowrap"
-                  >
-                    <Smartphone className="w-3.5 h-3.5 rotate-90 text-amber-400" />
-                    <span>Putar Miring</span>
-                  </button>
                 </div>
               </div>
 

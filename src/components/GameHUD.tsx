@@ -15,8 +15,6 @@ import {
   Hand,
   LogOut,
   Zap,
-  Maximize2,
-  Minimize2,
 } from 'lucide-react';
 import {
   ContextPrompt,
@@ -39,7 +37,6 @@ interface GameHUDProps {
   vehicles: WorldVehicle[];
   contextPrompt: ContextPrompt | null;
   showTouchControls: boolean;
-  isFullscreen: boolean;
   touchRef: React.MutableRefObject<TouchInputState>;
   toast: { message: string; tone: 'info' | 'success' | 'warn' | 'danger' } | null;
   onOpenMap: () => void;
@@ -47,7 +44,6 @@ interface GameHUDProps {
   onOpenInventory: () => void;
   onOpenGarage: () => void;
   onPause: () => void;
-  onToggleFullscreen: () => void;
   onInteract: () => void;
   onExitVehicle: () => void;
   onHonk: () => void;

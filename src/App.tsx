@@ -35,10 +35,7 @@ import { WorldMapModal } from './components/WorldMapModal';
 import { ActiveModalType, ShopModals } from './components/ShopModals';
 import {
   enterFullscreenAndLandscape,
-  exitFullscreen,
-  isFullscreenActive,
 } from './utils/screenMode';
-import { Smartphone, Maximize2 } from 'lucide-react';
 
 const SAVE_KEY = 'street_life_lampung_save_v1';
 
@@ -179,9 +176,6 @@ export default function App() {
   } | null>(null);
 
   const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
-  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [dismissPortraitBanner, setDismissPortraitBanner] = useState(false);
 
   useEffect(() => {
     const updateViewportFlags = () => {
@@ -189,20 +183,14 @@ export default function App() {
         typeof window !== 'undefined' &&
         ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 768);
       setIsTouchDevice(hasTouch);
-      setIsPortraitMobile(hasTouch && window.innerHeight > window.innerWidth);
-      setIsFullscreen(isFullscreenActive());
     };
 
     updateViewportFlags();
     window.addEventListener('resize', updateViewportFlags);
     window.addEventListener('orientationchange', updateViewportFlags);
-    document.addEventListener('fullscreenchange', updateViewportFlags);
-    document.addEventListener('webkitfullscreenchange', updateViewportFlags);
     return () => {
       window.removeEventListener('resize', updateViewportFlags);
       window.removeEventListener('orientationchange', updateViewportFlags);
-      document.removeEventListener('fullscreenchange', updateViewportFlags);
-      document.removeEventListener('webkitfullscreenchange', updateViewportFlags);
     };
   }, []);
 
@@ -270,40 +258,9 @@ export default function App() {
     setContextPrompt(simRef.current.getNearestContextPrompt(p));
   }, []);
 
-  const handleToggleFullscreen = useCallback(async () => {
-    soundEngine.unlock();
-    soundEngine.playClick();
-    if (isFullscreenActive()) {
-      await exitFullscreen();
-      setIsFullscreen(false);
-    } else {
-      const res = await enterFullscreenAndLandscape();
-      setIsFullscreen(isFullscreenActive() || res.fullscreen);
-      if (!res.fullscreen) {
-        showToast('Browser membatasi Layar Penuh otomatis. Gunakan tombol penuh browser atau putar HP miring.', 'info');
-      }
-    }
-  }, [showToast]);
-
-  const handleLockLandscape = useCallback(async () => {
-    soundEngine.unlock();
-    soundEngine.playClick();
-    const res = await enterFullscreenAndLandscape();
-    setIsFullscreen(isFullscreenActive() || res.fullscreen);
-    setDismissPortraitBanner(true);
-    if (!res.landscape) {
-      showToast('Putar perangkatmu secara horizontal (miring) untuk tampilan penuh.', 'info');
-    } else {
-      showToast('Mode Layar Penuh & HP Miring aktif!', 'success');
-    }
-  }, [showToast]);
-
   const handleStartNew = () => {
     soundEngine.unlock();
     soundEngine.playClick();
-    if (isTouchDevice) {
-      void enterFullscreenAndLandscape();
-    }
     simRef.current = new GameSimulation(world);
     const freshPlayer = createInitialPlayer();
     playerRef.current = freshPlayer;
@@ -318,9 +275,6 @@ export default function App() {
   const handleContinue = () => {
     soundEngine.unlock();
     soundEngine.playClick();
-    if (isTouchDevice) {
-      void enterFullscreenAndLandscape();
-    }
     const loaded = loadSavedGame();
     if (!loaded) {
       handleStartNew();
@@ -902,8 +856,6 @@ export default function App() {
           <MainMenu
             canvasRef={menuCanvasRef}
             savedGame={savedGame}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreen}
             onStartNew={handleStartNew}
             onContinue={handleContinue}
             onOpenSettings={() => {
@@ -938,9 +890,6 @@ export default function App() {
               onClearWanted={() => {}}
               onRefuelSPBU={() => {}}
               onUpdateSettings={setSettings}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={handleToggleFullscreen}
-              onLockLandscape={handleLockLandscape}
               onSaveGame={() => persistGame(false)}
               onExitToMenu={() => setActiveModal(null)}
             />
@@ -986,7 +935,6 @@ export default function App() {
             vehicles={simRef.current.vehicles}
             contextPrompt={contextPrompt}
             showTouchControls={showTouchControls}
-            isFullscreen={isFullscreen}
             touchRef={touchRef}
             toast={toast}
             onOpenMap={() => {
@@ -1009,7 +957,6 @@ export default function App() {
               soundEngine.playClick();
               setActiveModal('SETTINGS');
             }}
-            onToggleFullscreen={handleToggleFullscreen}
             onInteract={handleInteract}
             onExitVehicle={handleInteract}
             onHonk={() => simRef.current.honkFromPlayer(playerRef.current)}
@@ -1069,9 +1016,6 @@ export default function App() {
             onClearWanted={handleClearWanted}
             onRefuelSPBU={handleRefuelSPBU}
             onUpdateSettings={setSettings}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreen}
-            onLockLandscape={handleLockLandscape}
             onSaveGame={() => persistGame(false)}
             onExitToMenu={() => {
               persistGame(true);
@@ -1080,40 +1024,6 @@ export default function App() {
             }}
           />
         </>
-      )}
-
-      {/* Portrait Mobile Landscape Suggestion Banner */}
-      {isPortraitMobile && !dismissPortraitBanner && screen !== 'EXIT_SCREEN' && (
-        <div className="fixed inset-x-3 bottom-3 z-50 bg-slate-950/95 border border-amber-500/70 rounded-xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-              <Smartphone className="w-5 h-5 rotate-90" />
-            </div>
-            <div>
-              <div className="font-display font-bold text-white text-sm">
-                Putar HP ke Mode Miring (Landscape)
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Mainkan STREET LIFE: LAMPUNG dalam layar penuh mendatar agar joystick, pedal gas/rem, dan peta kota jauh lebih lega.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              onClick={() => setDismissPortraitBanner(true)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 cursor-pointer"
-            >
-              Lanjut Saja
-            </button>
-            <button
-              onClick={handleLockLandscape}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>Layar Penuh & Miringkan</span>
-            </button>
-          </div>
-        </div>
       )}
     </div>
   );
