@@ -11,6 +11,8 @@ jobs:
   build-apk:
     name: Build Street Life Lampung APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -103,3 +105,19 @@ jobs:
           name: StreetLifeLampung-APK
           path: release-apk/StreetLifeLampung-v1.0.0.apk
           retention-days: 30
+
+      - name: Publish GitHub Release with Direct APK Download
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0-build-${{ github.run_number }}"
+          if gh release create "$TAG" release-apk/StreetLifeLampung-v1.0.0.apk \
+            --title "Street Life: Lampung APK (Build #${{ github.run_number }})" \
+            --notes "APK Android siap pasang untuk STREET LIFE: LAMPUNG (RA FKA STUDIOS). Unduh file StreetLifeLampung-v1.0.0.apk di bawah Assets."; then
+            echo "## APK Berhasil Dibuat!" >> "$GITHUB_STEP_SUMMARY"
+            echo "Download langsung APK di tab **Releases** atau link berikut: https://github.com/${{ github.repository }}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## APK Berhasil Dibuat!" >> "$GITHUB_STEP_SUMMARY"
+            echo "Unduh APK dari bagian **Artifacts** di halaman Summary workflow ini (scroll ke bawah)." >> "$GITHUB_STEP_SUMMARY"
+          fi
